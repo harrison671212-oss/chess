@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modern Web Chess</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css">
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #0f172a, #1e1b4b);
+            --panel-bg: rgba(30, 41, 59, 0.7);
+            --accent: #6366f1;
+            --accent-hover: #4f46e5;
+            --text-light: #f8fafc;
+            --text-muted: #94a3b8;
+            --board-border: #334155;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background: var(--bg-gradient);
+            color: var(--text-light);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            display: flex;
+            gap: 24px;
+            max-width: 1200px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+        }
+
+        /* Setup Screen Overlay */
+        #setup-screen {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.95);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            transition: all 0.3s ease;
+        }
+
+        .setup-box {
+            background: #1e293b;
+            padding: 40px;
+            border-radius: 12px;
+            border: 1px solid var(--accent);
+            width: 400px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .setup-box h2 { margin-bottom: 20px; color: var(--text-light); }
+        
+        input, select, button {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border-radius: 8px;
+            border: 1px solid #475569;
+            background: #0f172a;
+            color: white;
+            font-size: 1rem;
+        }
+
+        input:focus, select:focus {
+            outline: 2px solid var(--accent);
+        }
+
+        button {
+            background: var(--accent);
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button:hover { background: var(--accent-hover); }
+
+        /* Left Side: Board & Timers */
+        .game-area {
+            flex: 1.2;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .player-bar {
+            width: 100%;
+            max-width: 560px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--panel-bg);
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .player-info { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+        .timer {
+            font-family: monospace;
+            font-size: 1.4rem;
+            background: #0f172a;
+            padding: 4px 12px;
+            border-radius: 6px;
+            border: 1px solid #334155;
+            color: #ef4444;
+        }
+        .timer.active {
+            color: #22c55e;
+            border-color: #22c55e;
+            box-shadow: 0 0 10px rgba(34, 197, 94, 0.2);
+        }
+
+        #board {
+            width: 100%;
+            max-width: 560px;
+            border: 6px solid var(--board-border);
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+        }
+
+        /* Right Side: Chat & Controls */
+        .sidebar {
+            flex: 0.8;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            min-width: 320px;
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.05);
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chat-panel { flex: 1; min-height: 300px; }
+        .chat-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 10px; color: var(--text-muted); }
+        
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            background: #0f172a;
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 10px;
+            max-height: 350px;
+        }
+
+        .msg { margin-bottom: 8px; font-size: 0.95rem; line-height: 1.4; }
+        .msg .system { color: #eab308; font-style: italic; }
+        .msg .username { color: var(--accent); font-weight: bold; }
+
+        .chat-input-area { display: flex; gap: 8px; }
+        .chat-input-area input { margin: 0; flex: 1; }
+        .chat-input-area button { margin: 0; width: auto; padding: 0 20px; }
+
+        .status-panel { text-align: center; font-weight: 600; }
+        #game-status { color: var(--text-light); }
+
+        /* Responsive */
+        @media (max-width: 850px) {
+            .container { flex-direction: column; }
+            .sidebar { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="setup-screen">
+        <div class="setup-box">
+            <h2>Welcome to Web Chess</h2>
+            <input type="text" id="username-input" placeholder="Enter Username" value="Grandmaster">
+            
+            <label style="display:block; text-align:left; margin-top:15px; color: var(--text-muted);">Timer Format:</label>
+            <select id="time-control" onchange="toggleCustomTime(this.value)">
+                <option value="180">Blitz (3 min)</option>
+                <option value="300" selected>Rapid (5 min)</option>
+                <option value="600">Rapid (10 min)</option>
+                <option value="custom">Custom...</option>
+            </select>
+
+            <div id="custom-time-input" style="display: none;">
+                <input type="number" id="custom-minutes" placeholder="Minutes" min="1" max="180">
+            </div>
+
+            <button onclick="startGame()">Launch Game</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="game-area">
+            <div class="player-bar">
+                <div class="player-info">
+                    <div style="width:12px; height:12px; background:#fff; border-radius:50%;"></div>
+                    <span id="player-black-name">Opponent (Black)</span>
+                </div>
+                <div class="timer" id="timer-black">05:00</div>
+            </div>
+
+            <div id="board"></div>
+
+            <div class="player-bar">
+                <div class="player-info">
+                    <div style="width:12px; height:12px; background:#000; border-radius:50%; border:1px solid #fff"></div>
+                    <span id="player-white-name">Player (White)</span>
+                </div>
+                <div class="timer" id="timer-white">05:00</div>
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <div class="panel status-panel">
+                <span id="game-status">Game status: Waiting to start</span>
+            </div>
+
+            <div class="panel chat-panel">
+                <div class="chat-title">Game Chat</div>
+                <div class="chat-messages" id="chat-box">
+                    <div class="msg"><span class="system">System: Welcome to the game match chat! Type a message below.</span></div>
+                </div>
+                <div class="chat-input-area">
+                    <input type="text" id="chat-msg" placeholder="Send a message..." onkeypress="handleChatKey(event)">
+                    <button onclick="sendChatMessage()">Send</button>
+                </div>
+            </div>
+
+            <button onclick="location.reload()" style="background:#dc2626;">Restart / Reset</button>
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js"></script>
+
+    <script>
+        let board = null;
+        let game = new Chess();
+        let username = "Player";
+        
+        // Timer variables
+        let initialTime = 300; // default 5 mins in seconds
+        let whiteTime = 300;
+        let blackTime = 300;
+        let timerInterval = null;
+
+        function toggleCustomTime(val) {
+            document.getElementById('custom-time-input').style.display = val === 'custom' ? 'block' : 'none';
+        }
+
+        function startGame() {
+            // 1. Get Username
+            const nameInput = document.getElementById('username-input').value.trim();
+            if(nameInput) username = nameInput;
+            
+            document.getElementById('player-white-name').innerText = `${username} (White)`;
+            document.getElementById('player-black-name').innerText = `Guest_Opponent (Black)`;
+
+            // 2. Setup Configured Timers
+            const tc = document.getElementById('time-control').value;
+            if (tc === 'custom') {
+                const mins = parseInt(document.getElementById('custom-minutes').value);
+                initialTime = (mins > 0 && mins <= 180) ? mins * 60 : 300;
+            } else {
+                initialTime = parseInt(tc);
+            }
+            
+            whiteTime = initialTime;
+            blackTime = initialTime;
+            updateTimerDisplay();
+
+            // Hide configuration modal overlay
+            document.getElementById('setup-screen').style.opacity = 0;
+            setTimeout(() => document.getElementById('setup-screen').style.display = 'none', 300);
+
+            // 3. Initialize Chessboard engine links
+            const config = {
+                draggable: true,
+                position: 'start',
+                onDragStart: onDragStart,
+                onDrop: onDrop,
+                onSnapEnd: onSnapEnd,
+                pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png'
+            };
+            board = Chessboard('board', config);
+            
+            updateStatus();
+            startTimerLogic();
+            
+            appendSystemMessage(`System: Match started. Local Sandbox Mode active. You can play both White and Black turns!`);
+        }
+
+        // --- Chess Engine Handling Rules ---
+        function onDragStart (source, piece, position, orientation) {
+            // Prevent picking up pieces if game is over
+            if (game.game_over()) return false;
+
+            // Restrict movement rules based on whose turn it is
+            if ((game.turn() === 'w' && piece.search(/^b/) !== -1) ||
+                (game.turn() === 'b' && piece.search(/^w/) !== -1)) {
+                return false;
+            }
+        }
+
+        function onDrop (source, target) {
+            // Check if move is legal
+            let move = game.move({
+                from: source,
+                to: target,
+                promotion: 'q' // Auto promote to queen for simplicity
+            });
+
+            // Illegal move
+            if (move === null) return 'snapback';
+
+            updateStatus();
+            switchActiveTimerHighlight();
+        }
+
+        function onSnapEnd () {
+            board.position(game.fen());
+        }
+
+        function updateStatus () {
+            let status = '';
+            let moveColor = game.turn() === 'b' ? 'Black' : 'White';
+
+            if (game.in_checkmate()) {
+                status = `Game over, ${moveColor} is in checkmate.`;
+                clearInterval(timerInterval);
+            } else if (game.in_draw()) {
+                status = 'Game over, drawn position.';
+                clearInterval(timerInterval);
+            } else {
+                status = `${moveColor} to move`;
+                if (game.in_check()) {
+                    status += ', and is in CHECK!';
+                }
+            }
+            document.getElementById('game-status').innerText = status;
+        }
+
+        // --- Clock / Timer Management ---
+        function updateTimerDisplay() {
+            document.getElementById('timer-white').innerText = formatTime(whiteTime);
+            document.getElementById('timer-black').innerText = formatTime(blackTime);
+        }
+
+        function formatTime(seconds) {
+            let mins = Math.floor(seconds / 60);
+            let secs = seconds % 60;
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function startTimerLogic() {
+            switchActiveTimerHighlight();
+            timerInterval = setInterval(() => {
+                if (game.turn() === 'w') {
+                    whiteTime--;
+                    if(whiteTime <= 0) handleTimeout('White');
+                } else {
+                    blackTime--;
+                    if(blackTime <= 0) handleTimeout('Black');
+                }
+                updateTimerDisplay();
+            }, 1000);
+        }
+
+        function switchActiveTimerHighlight() {
+            if (game.turn() === 'w') {
+                document.getElementById('timer-white').classList.add('active');
+                document.getElementById('timer-black').classList.remove('active');
+            } else {
+                document.getElementById('timer-black').classList.add('active');
+                document.getElementById('timer-white').classList.remove('active');
+            }
+        }
+
+        function handleTimeout(playerColor) {
+            clearInterval(timerInterval);
+            document.getElementById('game-status').innerText = `Game Over! ${playerColor} ran out of time.`;
+            appendSystemMessage(`System: Match ended. ${playerColor} flagged on time.`);
+        }
+
+        // --- Chat Feature Logic ---
+        function handleChatKey(e) {
+            if(e.key === 'Enter') sendChatMessage();
+        }
+
+        function sendChatMessage() {
+            const input = document.getElementById('chat-msg');
+            const messageText = input.value.trim();
+            if(!messageText) return;
+
+            // Figure out active sender name depending on whose turn it is in sandbox mode
+            let currentSender = game.turn() === 'w' ? username : "Guest_Opponent";
+
+            const chatBox = document.getElementById('chat-box');
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'msg';
+            msgDiv.innerHTML = `<span class="username">${currentSender}:</span> ${escapeHTML(messageText)}`;
+            
+            chatBox.appendChild(msgDiv);
+            chatBox.scrollTop = chatBox.scrollHeight; // Auto scroll down
+            
+            input.value = ''; // Reset input field
+        }
+
+        function appendSystemMessage(text) {
+            const chatBox = document.getElementById('chat-box');
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'msg';
+            msgDiv.innerHTML = `<span class="system">${text}</span>`;
+            chatBox.appendChild(msgDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function escape
